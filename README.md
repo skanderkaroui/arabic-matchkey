@@ -1,6 +1,6 @@
 # arabic-matchkey
 
-Arabic speakers type the same word in many ways — with or without hamza (`أحمد` and `احمد`), harakat (`مُحَمَّد` and `محمد`), teh marbuta (`فاطمة` and `فاطمه`), alef maksura (`مصطفى` and `مصطفي`), Eastern Arabic digits (`٣٤` and `34`), or Persian keyboard look-alikes. Plain string equality and SQL indexes treat all of those as different values.
+Arabic speakers type the same word in many ways: with or without hamza (`أحمد` and `احمد`), harakat (`مُحَمَّد` and `محمد`), teh marbuta (`فاطمة` and `فاطمه`), alef maksura (`مصطفى` and `مصطفي`), Eastern Arabic digits (`٣٤` and `34`), or Persian keyboard look-alikes. Plain string equality and SQL indexes treat all of those as different values.
 
 `arabic-matchkey` turns any string into a deterministic **comparison key** (`matchKey("أَحْمَد") === matchKey("احمد")`) so search, `equals` / `contains` / `startsWith` checks, and indexed SQL columns match what users actually type. Zero dependencies, ESM with TypeScript types, ~12 KB unminified, and works in browsers, Node, Bun, and Cloudflare Workers.
 
