@@ -114,9 +114,8 @@ export const RULES: readonly Rule[] = [
     chars: { "\u0629": "\u0647" },
   },
   {
-    // U+0624 WAW WITH HAMZA ABOVE and U+0626 YEH WITH HAMZA ABOVE in Unicode; the ئ seat (nabra) is dotless and not read as yeh.
     id: "hamza-waw-nabra",
-    does: "hamza on waw/nabra ؤ → و and ئ → ي (standalone ء stays)",
+    does: "hamza on waw/nabra: ؤ matches و, ئ matches ي (standalone ء stays)",
     sources: ["PyArabic", "Postgres recipe", "CLDR search"],
     chars: { "\u0624": "\u0648", "\u0626": "\u064a" },
   },
