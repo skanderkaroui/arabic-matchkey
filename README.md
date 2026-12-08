@@ -77,9 +77,9 @@ Left exact in every preset: standalone ء, and ڤ ڨ پ چ گ (distinct letters,
 
 No stemming or `ال` stripping, no fuzzy or typo tolerance, no synonym lists, no word segmentation, no highlighting offsets, no keyboard-layout repair. For those, use a search engine (Lucene's `arabic` analyzer, Meilisearch, Algolia) or a fuzzy library, and feed it the same keys if you want consistent behaviour.
 
-## SQLite and Cloudflare D1: a stored key column
+## SQLite and Cloudflare D1
 
-SQLite has no NFKC and `LOWER` is ASCII-only, so fold in your app and store the key. An index on the key then serves equals and starts-with:
+SQLite has no NFKC and `LOWER` is ASCII-only, so fold in your app and store the key in an indexed column:
 
 ```sql
 ALTER TABLE contacts ADD COLUMN name_key TEXT;
@@ -92,20 +92,18 @@ const key = (s: string) => matchKey(s, "names");
 // write: keep the original name, add its key
 await db.prepare("INSERT INTO contacts (name, name_key) VALUES (?, ?)").bind(name, key(name)).run();
 
-// equals: indexed
+// equals (indexed)
 db.prepare("SELECT * FROM contacts WHERE name_key = ?").bind(key(q));
 
-// starts with: indexed range scan (LIKE 'x%' does a full scan in SQLite)
+// starts with (indexed range scan; LIKE 'x%' would scan the table)
 const [lo, hi] = prefixRange(q, "names");
 db.prepare("SELECT * FROM contacts WHERE name_key >= ? AND name_key < ?").bind(lo, hi);
 
-// contains: a scan. instr() has no length limit
+// contains (a scan; prefer instr() over LIKE, D1 caps LIKE patterns at 50 bytes)
 db.prepare("SELECT * FROM contacts WHERE instr(name_key, ?) > 0").bind(key(q));
-// or LIKE, if you must; D1 caps a LIKE or GLOB pattern at 50 bytes (about 24 Arabic letters)
-db.prepare("SELECT * FROM contacts WHERE name_key LIKE ? ESCAPE '\\'").bind(`%${escapeLike(key(q))}%`);
 ```
 
-Notes, each checked against SQLite 3.46 in this repo's tests (not on D1 itself): the `prefixRange` bounds select exactly the rows a JS `startsWith` would, and the plan uses the index; `LIKE` does not use it. Bounds assume the default BINARY collation and keys without U+10FFFF (a Unicode noncharacter). FTS5's `unicode61 remove_diacritics` does not fold Arabic marks or variants, so build FTS5 over the key column if you need word search; the `trigram` tokenizer needs at least 3 characters per query term. Backfill existing rows in batches, and re-run the backfill if you change presets or rules.
+`prefixRange` assumes the default BINARY collation. If you need `LIKE`, `escapeLike` escapes `%`, `_` and `\` for use with `ESCAPE '\'`. Re-run your backfill if you change presets or rules.
 
 ## Arabizi (experimental, separate import)
 
@@ -117,10 +115,6 @@ arabiziKey("خالد") === arabiziKey("5aled");   // true
 ```
 
 **This is not an established convention.** No reference library or platform in the research behind this package folds Arabizi; this is one design. It maps a name in Arabic or Latin script to a consonant skeleton (vowels, ع and ء dropped; ق ك c q share one letter; kh, gh, sh/ch digraphs), and folds 2 3 5 7 9 only inside tokens that mix Latin letters and digits. It is lossy and recall-first: حسن (Hassan) and حسين (Hussein) share a key. Use it to add name-search suggestions below exact matches. Never use it for rules, equality, ids or codes. The digits 6 and 8 vary by region and are not folded.
-
-## Prior art on npm (December 2026)
-
-Most were first published in the last three months (`arabic-utils` dates from 2023 and was last published in March 2024), so the gap is one of design, not of basic folds: `@stll/text-normalize` (Apache-2.0, part of a larger app monorepo; folds hamza seats and ة unconditionally, drops standalone ء, and does not fold Persian ک ی), `arabic-match` (fuzzy matching and keyboard repair, not a deterministic key), `arabic-toolkit`, `harf-arabic`, `arabic-utils`. None offers preset rule lists with a source per rule, SQL key helpers or a documented guard for exact values.
 
 ## Development
 
