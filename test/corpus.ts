@@ -59,9 +59,9 @@ export const CASES: Case[] = [
   textUp("latin-accents", "Café Crème", "cafe creme"),
   textUp("teh-marbuta", "فاطمة", "فاطمه"),
   textUp("teh-marbuta", "مدرسة", "مدرسه"),
-  namesUp("hamza-seats", "مؤمن", "مومن", "CLDR search: ؤ equals و"),
-  namesUp("hamza-seats", "سائل", "سايل", "CLDR search: ئ equals ي"),
-  namesUp("hamza-seats", "عائشة", "عايشة"),
+  namesUp("hamza-waw-nabra", "مؤمن", "مومن", "CLDR search: ؤ equals و"),
+  namesUp("hamza-waw-nabra", "سائل", "سايل", "CLDR search: ئ equals ي"),
+  namesUp("hamza-waw-nabra", "عائشة", "عايشة"),
 
   // Documented false positives: folding trades these for fewer silent misses.
   textUp("trade-off", "سنة", "سنه", "year / his age"),
@@ -78,7 +78,7 @@ export const CASES: Case[] = [
   never("kept", "پاسبور", "باسبور"),
   never("kept", "چاي", "جاي"),
   never("kept", "گاز", "كاز"),
-  never("kept", "مسئول", "مسؤول", "different hamza seats stay different"),
+  never("kept", "مسئول", "مسؤول", "standalone hamza and waw with hamza stay different"),
 
   never("control", "أحمد", "محمد"),
   never("control", "كريم", "كرم"),

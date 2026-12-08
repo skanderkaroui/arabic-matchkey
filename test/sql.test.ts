@@ -68,7 +68,7 @@ describe("escapeLike against SQLite", () => {
 });
 
 describe("names preset key column", () => {
-  test("hamza seats fold in the stored key", () => {
+  test("hamza on waw and nabra folds in the stored key", () => {
     const d = db("names");
     d.run("INSERT INTO person (name, name_key) VALUES ('مؤمن', ?)", [matchKey("مؤمن", "names")]);
     const [lo, hi] = prefixRange("مومن", "names");

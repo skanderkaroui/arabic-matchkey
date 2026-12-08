@@ -39,7 +39,7 @@ export type RuleId =
   | "heh-ye-forms"
   | "latin-accents"
   | "teh-marbuta"
-  | "hamza-seats";
+  | "hamza-waw-nabra";
 
 export interface Rule {
   id: RuleId;
@@ -104,7 +104,7 @@ export const RULES: readonly Rule[] = [
   },
   {
     id: "latin-accents",
-    does: "strip accents from Latin letters (Hédi → hedi); Arabic hamza seats are not touched",
+    does: "strip accents from Latin letters (Hédi → hedi); hamza on waw/nabra is not touched",
     sources: ["Algolia", "CirrusSearch"],
   },
   {
@@ -114,8 +114,9 @@ export const RULES: readonly Rule[] = [
     chars: { "\u0629": "\u0647" },
   },
   {
-    id: "hamza-seats",
-    does: "hamza seats ؤ → و and ئ → ي (standalone ء stays)",
+    // U+0624 WAW WITH HAMZA ABOVE and U+0626 YEH WITH HAMZA ABOVE in Unicode; the ئ seat (nabra) is dotless and not read as yeh.
+    id: "hamza-waw-nabra",
+    does: "hamza on waw/nabra ؤ → و and ئ → ي (standalone ء stays)",
     sources: ["PyArabic", "Postgres recipe", "CLDR search"],
     chars: { "\u0624": "\u0648", "\u0626": "\u064a" },
   },
@@ -131,5 +132,5 @@ const TEXT: RuleId[] = [
 export const PRESETS: Readonly<Record<PresetName, readonly RuleId[]>> = {
   strict: STRICT,
   text: TEXT,
-  names: [...TEXT, "hamza-seats"],
+  names: [...TEXT, "hamza-waw-nabra"],
 };
