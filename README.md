@@ -1,21 +1,19 @@
-# ar-matchkey
+# arabic-matchkey
 
 Tiny, zero-dependency comparison keys for Arabic text. `matchKey("أَحْمَد")` and `matchKey("احمد")` are the same string, so search, `contains`, `starts with` and `equals` rules, and an indexed SQL key column all treat what Arabic speakers type as the same value. It works in browsers, Node, Bun and Cloudflare Workers (ESM, types included, about 8 KB unminified).
 
 The folds are the ones Lucene, CAMeL Tools, PyArabic, Meilisearch, Algolia and CLDR's search collation already agree on; each rule below names its sources. Three presets keep the contested choices explicit instead of buried. It is a key function, not a search engine: no stemming, no fuzzy matching, no transliteration (apart from one experimental, separate Arabizi helper).
 
-> `ar-matchkey` is a placeholder name until one is chosen (`arabic-match` is already taken on npm). Not published.
-
 ## Install
 
 ```sh
-npm install ar-matchkey    # placeholder
+npm install arabic-matchkey
 ```
 
 ## Usage
 
 ```ts
-import { matchKey, equals, contains, startsWith, prefixRange, escapeLike } from "ar-matchkey";
+import { matchKey, equals, contains, startsWith, prefixRange, escapeLike } from "arabic-matchkey";
 
 matchKey("  أَحْمَد  ٣٤ Hédi ");            // "احمد 34 hedi"          (preset "text", the default)
 equals("فاطمة", "فاطمه");                   // true
@@ -112,7 +110,7 @@ Notes, each checked against SQLite 3.46 in this repo's tests (not on D1 itself):
 ## Arabizi (experimental, separate import)
 
 ```ts
-import { arabiziKey } from "ar-matchkey/arabizi";
+import { arabiziKey } from "arabic-matchkey/arabizi";
 
 arabiziKey("محمد") === arabiziKey("Mo7amed"); // true
 arabiziKey("خالد") === arabiziKey("5aled");   // true
