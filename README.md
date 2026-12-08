@@ -131,4 +131,4 @@ bun run docs      # regenerate the rules table above from src/rules.ts
 npm run build     # tsc to dist/
 ```
 
-MIT licensed (draft, see LICENSE).
+MIT licensed (see LICENSE).
