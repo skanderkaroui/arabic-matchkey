@@ -1,6 +1,6 @@
 {
   "name": "arabic-matchkey",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Tiny zero-dependency comparison keys for Arabic text: search, contains / starts-with / equals, and a stored SQL key column.",
   "keywords": [
     "arabic",
