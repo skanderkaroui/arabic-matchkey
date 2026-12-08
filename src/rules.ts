@@ -1,7 +1,10 @@
 /** Where a rule comes from. Every rule names at least one; `judgment` marks rules no reference project documents. */
 export type Source =
   | "Lucene"
+  | "Lucene ArabicAnalyzer"
+  | "Lucene PersianNormalizer"
   | "CAMeL"
+  | "CAMeL dediac"
   | "PyArabic"
   | "Tashaphyne"
   | "Meilisearch"
@@ -13,7 +16,10 @@ export type Source =
 
 export const SOURCE_URLS: Record<Source, string> = {
   Lucene: "https://github.com/apache/lucene/blob/main/lucene/analysis/common/src/java/org/apache/lucene/analysis/ar/ArabicNormalizer.java",
+  "Lucene ArabicAnalyzer": "https://github.com/apache/lucene/blob/main/lucene/analysis/common/src/java/org/apache/lucene/analysis/ar/ArabicAnalyzer.java",
+  "Lucene PersianNormalizer": "https://github.com/apache/lucene/blob/main/lucene/analysis/common/src/java/org/apache/lucene/analysis/fa/PersianNormalizer.java",
   CAMeL: "https://github.com/CAMeL-Lab/camel_tools/blob/master/camel_tools/utils/normalize.py",
+  "CAMeL dediac": "https://github.com/CAMeL-Lab/camel_tools/blob/master/camel_tools/utils/dediac.py",
   PyArabic: "https://github.com/linuxscout/pyarabic/blob/master/pyarabic/araby.py",
   Tashaphyne: "https://pythonhosted.org/Tashaphyne/tashaphyne.normalize-pysrc.html",
   Meilisearch: "https://docs.rs/charabia/latest/src/charabia/normalizer/arabic.rs.html",
@@ -57,13 +63,13 @@ const deleteAll = (chars: string[]) => Object.fromEntries(chars.map((c) => [c, "
 export const RULES: readonly Rule[] = [
   { id: "invisible", does: "remove invisible format characters (RLM, LRM, ZWJ, ZWNJ, bidi controls, BOM)", sources: ["judgment"] },
   { id: "nfkc", does: "Unicode NFKC: presentation forms, lam-alef ligatures and ﷲ become plain letters", sources: ["CAMeL", "CLDR search"] },
-  { id: "digits", does: "every Unicode decimal digit (٣ ۳ ３) becomes ASCII", sources: ["Lucene", "Postgres recipe"] },
-  { id: "lowercase", does: "lowercase", sources: ["Lucene"] },
+  { id: "digits", does: "every Unicode decimal digit (٣ ۳ ３) becomes ASCII", sources: ["Lucene ArabicAnalyzer", "Postgres recipe"] },
+  { id: "lowercase", does: "lowercase", sources: ["Lucene ArabicAnalyzer"] },
   { id: "whitespace", does: "collapse runs of whitespace to one space, trim", sources: ["judgment"] },
   {
     id: "harakat",
     does: "remove harakat, shadda, sukun, tanwin, combining hamza/madda (U+064B–065F) and dagger alef (U+0670)",
-    sources: ["Lucene", "CAMeL", "PyArabic", "Meilisearch", "Postgres recipe", "CLDR search"],
+    sources: ["Lucene", "CAMeL dediac", "PyArabic", "Meilisearch", "Postgres recipe", "CLDR search"],
     chars: deleteAll([...range(0x064b, 0x065f), "\u0670"]),
   },
   {
@@ -74,42 +80,42 @@ export const RULES: readonly Rule[] = [
   },
   {
     id: "alef",
-    does: "alef variants أ إ آ ٱ → ا",
+    does: "alef variants (أ إ آ ٱ) to ا",
     sources: ["Lucene", "CAMeL", "PyArabic", "Meilisearch", "Postgres recipe", "CLDR search"],
     chars: { "\u0623": "\u0627", "\u0625": "\u0627", "\u0622": "\u0627", "\u0671": "\u0627" },
   },
   {
     id: "alef-maksura",
-    does: "alef maksura ى → ي",
+    does: "alef maksura ى to ي",
     sources: ["Lucene", "CAMeL", "Meilisearch", "Tashaphyne", "CLDR search"],
     chars: { "\u0649": "\u064a" },
   },
   {
     id: "farsi-yeh",
-    does: "Farsi yeh ی → ي",
-    sources: ["Algolia", "CirrusSearch", "Postgres recipe"],
+    does: "Farsi yeh ی to ي",
+    sources: ["Lucene PersianNormalizer", "Algolia", "CirrusSearch", "Postgres recipe"],
     chars: { "\u06cc": "\u064a" },
   },
   {
     id: "farsi-kaf",
-    does: "Farsi kaf ک → ك",
-    sources: ["Algolia", "CirrusSearch", "Postgres recipe"],
+    does: "Farsi kaf ک to ك",
+    sources: ["Lucene PersianNormalizer", "Algolia", "CirrusSearch", "Postgres recipe"],
     chars: { "\u06a9": "\u0643" },
   },
   {
     id: "heh-ye-forms",
-    does: "heh/yeh forms ۀ ہ → ه and ے → ي",
-    sources: ["Lucene"],
-    chars: { "\u06c0": "\u0647", "\u06c1": "\u0647", "\u06d2": "\u064a" },
+    does: "heh/yeh forms (ۀ ہ ۂ) to ه and (ے ۓ) to ي",
+    sources: ["Lucene PersianNormalizer"],
+    chars: { "\u06c0": "\u0647", "\u06c1": "\u0647", "\u06c2": "\u0647", "\u06d2": "\u064a", "\u06d3": "\u064a" },
   },
   {
     id: "latin-accents",
-    does: "strip accents from Latin letters (Hédi → hedi); hamza on waw/nabra is not touched",
+    does: "strip accents from Latin letters (Hédi → Hedi); hamza on waw/nabra is not touched",
     sources: ["Algolia", "CirrusSearch"],
   },
   {
     id: "teh-marbuta",
-    does: "teh marbuta ة → ه",
+    does: "teh marbuta ة to ه",
     sources: ["Lucene", "CAMeL", "PyArabic", "Meilisearch", "Tashaphyne", "Postgres recipe", "CLDR search"],
     chars: { "\u0629": "\u0647" },
   },
