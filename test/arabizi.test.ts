@@ -11,11 +11,32 @@ describe("arabiziKey (experimental)", () => {
   test("one person, many spellings", () => {
     same("محمد", "Mohamed", "Mo7amed", "Mohammed", "Muhammad");
     same("فاطمة", "فاطمه", "Fatima", "Fatma", "Fatimah");
-    same("خالد", "Khaled", "5aled");
+    same("خالد", "Khaled", "5aled", "7'aled");
+    same("غسان", "Ghassen", "3'assan");
     same("علي", "Ali", "3ali");
     same("يوسف", "Youssef", "Yousef");
     same("عبد الله", "Abdellah", "Abdallah");
     same("كريم", "Karim");
+    same("منصف", "Moncef");
+    same("ياسين", "Yassine", "Yacine");
+    same("ناصر", "Naceur", "Nasser");
+    same("فيصل", "Fayçal", "Faysal", "Faisal");
+    same("مدحت", "Med7at");
+    same("إسحاق", "Is7aq");
+    same("فتحي", "Fat7i");
+    same("صبحي", "Sobhi", "Sob7i");
+    same("نزهة", "نزهه", "Nozha");
+    same("مها", "مهى", "Maha");
+    same("ڨابس", "Gabes");
+    same("ڤيديو", "Video");
+  });
+
+  test("medial ح/ه is preserved when trailing vowels drop", () => {
+    expect(arabiziKey("فتحي")).toBe("fth");
+    expect(arabiziKey("فتحي")).not.toBe(arabiziKey("فات"));
+    expect(arabiziKey("صبحي")).toBe("sbh");
+    expect(arabiziKey("صبحي")).not.toBe(arabiziKey("سبع"));
+    expect(arabiziKey("مها")).toBe("mh");
   });
 
   test("known collision: recall first (حسن / حسين share a key)", () => {
