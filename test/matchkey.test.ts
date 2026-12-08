@@ -16,8 +16,15 @@ describe("corpus", () => {
   }
 
   test("every rule is exercised by a corpus row that it alone explains", () => {
-    const covered = new Set(CASES.map((c) => c.rule));
-    for (const rule of RULES) expect(covered.has(rule.id)).toBe(true);
+    for (const rule of RULES) {
+      const rows = CASES.filter((c) => c.rule === rule.id && (c.strict || c.text || c.names));
+      const solo = rows.some((c) => equals(c.a, c.b, [rule.id], { guard: false }));
+      const necessary = rows.some((c) => {
+        const preset = c.strict ? PRESETS.strict : c.text ? PRESETS.text : PRESETS.names;
+        return !equals(c.a, c.b, preset.filter((r) => r !== rule.id), { guard: false });
+      });
+      expect([rule.id, solo, necessary]).toEqual([rule.id, true, true]);
+    }
   });
 
   test("every rule names a source", () => {
@@ -42,23 +49,32 @@ describe("presets", () => {
     expect(equals("أحمد", "احمد", noTeh)).toBe(true);
   });
 
-  test("unknown preset throws", () => {
+  test("unknown preset throws (including Object.prototype keys and guarded inputs)", () => {
     // @ts-expect-error
     expect(() => matchKey("x", "nope")).toThrow(RangeError);
+    // @ts-expect-error
+    expect(() => matchKey("x", "toString")).toThrow(new RangeError("unknown preset: toString"));
+    // @ts-expect-error
+    expect(() => matchKey("x", "constructor")).toThrow(new RangeError("unknown preset: constructor"));
+    // @ts-expect-error
+    expect(() => matchKey("a@b.co", "nope")).toThrow(RangeError);
   });
 
   test("unknown rule id in a custom rule list throws and names the id", () => {
     // @ts-expect-error
     expect(() => matchKey("أحمد", ["alef", "teh_marbuta"])).toThrow(new RangeError("unknown rule: teh_marbuta"));
     // @ts-expect-error
+    expect(() => matchKey("a@b.co", ["bogus"])).toThrow(new RangeError("unknown rule: bogus"));
+    // @ts-expect-error
     expect(() => equals("a", "b", ["bogus"])).toThrow(RangeError);
     expect(matchKey("أحمد", ["alef"])).toBe("احمد");
+    expect(matchKey("أحمد", ["alef", "alef"])).toBe("احمد");
   });
 
   test("keys of concrete strings", () => {
-    expect(matchKey("  أَحْمَد  ٣٤ Hédi ـ فاطمة مؤمن سائل کریم ", "strict")).toBe("أَحْمَد 34 hédi ـ فاطمة مؤمن سائل کریم");
-    expect(matchKey("  أَحْمَد  ٣٤ Hédi ـ فاطمة مؤمن سائل کریم ", "text")).toBe("احمد 34 hedi فاطمه مؤمن سائل كريم");
-    expect(matchKey("  أَحْمَد  ٣٤ Hédi ـ فاطمة مؤمن سائل کریم ", "names")).toBe("احمد 34 hedi فاطمه مومن سايل كريم");
+    expect(matchKey("  أَحْمَد  ٣٤ Hédi ـ فاطمة مؤمن وائل کریم ", "strict")).toBe("أَحْمَد 34 hédi ـ فاطمة مؤمن وائل کریم");
+    expect(matchKey("  أَحْمَد  ٣٤ Hédi ـ فاطمة مؤمن وائل کریم ", "text")).toBe("احمد 34 hedi فاطمه مؤمن وائل كريم");
+    expect(matchKey("  أَحْمَد  ٣٤ Hédi ـ فاطمة مؤمن وائل کریم ", "names")).toBe("احمد 34 hedi فاطمه مومن وايل كريم");
   });
 });
 
@@ -91,8 +107,23 @@ describe("guard", () => {
     expect(equals("Hédi@Example.com", "hedi@example.com", "text", { guard: false })).toBe(true);
   });
 
-  test("detects only whole values", () => {
+  test("guard on a custom rule list never adds omitted strict rules", () => {
+    expect(matchKey("User@Example.com", ["alef"])).toBe("User@Example.com");
+    expect(matchKey("  أ@b.co  ", ["whitespace", "alef"])).toBe("أ@b.co");
+    expect(matchKey("https://x.com/١", PRESETS.text.filter((r) => r !== "digits"))).toBe("https://x.com/١");
+    expect(matchKey("Hédi@Example.com", [])).toBe("Hédi@Example.com");
+  });
+
+  test("guard catches NFKC compatibility forms of @, :, and .", () => {
+    expect(matchKey("Hédi\uff20Example\uff0ecom")).toBe("hédi@example.com");
+    expect(matchKey("https\uff1a//x.com/فاطمة")).toBe("https://x.com/فاطمة");
+    expect(matchKey("Hédi@x\u2024com")).toBe("hédi@x.com");
+  });
+
+  test("detects only whole values and ignores invisible format characters", () => {
     expect(looksExact("a@b.co")).toBe(true);
+    expect(looksExact("\u200f a@b.co")).toBe(true);
+    expect(looksExact("a\u200f@b.co")).toBe(true);
     expect(looksExact(" https://x.com ")).toBe(true);
     expect(looksExact("www.example.com/x")).toBe(true);
     expect(looksExact("write to a@b.co please")).toBe(false);
@@ -164,6 +195,34 @@ describe("idempotent", () => {
       for (const preset of presets) {
         const once = matchKey(s, preset);
         if (once !== matchKey(once, preset)) throw new Error(`not idempotent: U+${s.codePointAt(0)?.toString(16)} ${JSON.stringify(s)} (${preset})`);
+      }
+    }
+  });
+
+  test("idempotent on custom rule subsets, including guarded emails/URLs", () => {
+    const subsets = [
+      [],
+      ["alef"],
+      ["invisible", "alef"],
+      ["whitespace", "alef", "teh-marbuta"],
+      PRESETS.text.filter((r) => r !== "lowercase"),
+      PRESETS.text.filter((r) => r !== "digits"),
+      PRESETS.text.filter((r) => r !== "teh-marbuta"),
+    ] as const;
+    const samples = [
+      "User@Example.com",
+      "  أ\u200f@b.co  ",
+      "https://x.com/Ab?q=١",
+      "  أَحْمَد  ٣٤ Hédi ",
+      "Hédi\uff20Example\uff0ecom",
+      "فاطمة",
+    ];
+    for (const rules of subsets) {
+      for (const s of samples) {
+        for (const guard of [true, false]) {
+          const once = matchKey(s, rules, { guard });
+          expect(matchKey(once, rules, { guard })).toBe(once);
+        }
       }
     }
   });

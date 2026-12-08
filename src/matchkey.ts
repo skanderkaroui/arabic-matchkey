@@ -16,10 +16,12 @@ type Key = (text: string) => string;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const URL_LIKE = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+$/iu;
+// Every Unicode scalar value whose NFKC contains `@`, `:`, or `.` lies in these ranges.
+const MAYBE_EXACT = /[@:.]|[\u2024-\u33ff\ufe10-\ufe6f\uff00-\uff65\u{1f100}-\u{1f1ff}]/u;
 
-/** True when the whole trimmed value is one email address or URL. */
+/** True when the whole trimmed value (ignoring invisible format characters) is one email address or URL. */
 export function looksExact(text: string): boolean {
-  const value = text.trim();
+  const value = text.replace(/\p{Cf}/gu, "").trim();
   return EMAIL.test(value) || URL_LIKE.test(value);
 }
 
@@ -41,48 +43,78 @@ function asciiDigit(digit: string): string {
 const stripLatinAccents = (text: string) =>
   text.replace(/\p{Script=Latin}\p{M}*/gu, (letter) => letter.normalize("NFD").replace(/\p{M}/gu, ""));
 
-function compile(ruleIds: readonly RuleId[]): Key {
-  const on = new Set(ruleIds);
+const RULE_BIT = new Map<string, number>(RULES.map((rule, i) => [rule.id, 1 << i]));
+const bit = (id: RuleId): number => RULE_BIT.get(id)!;
+
+const STRICT_MASK = PRESETS.strict.reduce((m, id) => m | bit(id), 0);
+const PRESET_MASKS: Record<PresetName, number> = {
+  strict: STRICT_MASK,
+  text: PRESETS.text.reduce((m, id) => m | bit(id), 0),
+  names: PRESETS.names.reduce((m, id) => m | bit(id), 0),
+};
+
+const B_INVISIBLE = bit("invisible");
+const B_NFKC = bit("nfkc");
+const B_DIGITS = bit("digits");
+const B_LOWERCASE = bit("lowercase");
+const B_LATIN_ACCENTS = bit("latin-accents");
+const B_WHITESPACE = bit("whitespace");
+
+function compile(mask: number): Key {
+  if (mask === 0) return (input) => input;
   const chars = new Map<string, string>();
-  for (const rule of RULES) {
-    if (on.has(rule.id) && rule.chars) for (const [from, to] of Object.entries(rule.chars)) chars.set(from, to);
+  for (let i = 0; i < RULES.length; i++) {
+    const rule = RULES[i]!;
+    if ((mask & (1 << i)) !== 0 && rule.chars) {
+      for (const [from, to] of Object.entries(rule.chars)) chars.set(from, to);
+    }
   }
   const fold = chars.size
     ? new RegExp(`[${[...chars.keys()].map((c) => `\\u{${c.codePointAt(0)!.toString(16)}}`).join("")}]`, "gu")
     : null;
+  const hasInvisible = (mask & B_INVISIBLE) !== 0;
+  const hasNfkc = (mask & B_NFKC) !== 0;
+  const hasDigits = (mask & B_DIGITS) !== 0;
+  const hasLowercase = (mask & B_LOWERCASE) !== 0;
+  const hasLatinAccents = (mask & B_LATIN_ACCENTS) !== 0;
+  const hasWhitespace = (mask & B_WHITESPACE) !== 0;
 
   return (input) => {
     let text = input;
-    if (on.has("invisible")) text = text.replace(/\p{Cf}/gu, "");
-    if (on.has("nfkc")) text = text.normalize("NFKC");
+    if (hasInvisible) text = text.replace(/\p{Cf}/gu, "");
+    if (hasNfkc) text = text.normalize("NFKC");
     if (fold) text = text.replace(fold, (c) => chars.get(c)!);
-    if (on.has("digits")) text = text.replace(/\p{Nd}/gu, asciiDigit);
-    if (on.has("lowercase")) {
+    if (hasDigits) text = text.replace(/(?![0-9])\p{Nd}/gu, asciiDigit);
+    if (hasLowercase) {
       // Lowercasing can emit characters NFKC rewrites (ǆ → dž, i + U+0307 mark order), so settle once more.
       text = text.toLowerCase();
-      if (on.has("nfkc")) text = text.normalize("NFKC");
+      if (hasNfkc) text = text.normalize("NFKC");
     }
-    if (on.has("latin-accents")) text = stripLatinAccents(text);
-    if (on.has("whitespace")) text = text.replace(/\s+/gu, " ").trim();
+    if (hasLatinAccents) text = stripLatinAccents(text);
+    if (hasWhitespace) text = text.replace(/\s+/gu, " ").trim();
     return text;
   };
 }
 
-const KNOWN_RULES: ReadonlySet<string> = new Set(RULES.map((rule) => rule.id));
-
-const cache = new Map<string, Key>();
-function keyFor(preset: Preset): Key {
-  const ids = typeof preset === "string" ? PRESETS[preset] : preset;
-  if (!ids) throw new RangeError(`unknown preset: ${String(preset)}`);
-  if (typeof preset !== "string") {
-    for (const id of ids) {
-      if (!KNOWN_RULES.has(id)) throw new RangeError(`unknown rule: ${String(id)}`);
-    }
-  }
-  const name = typeof preset === "string" ? preset : [...ids].sort().join(",");
-  let key = cache.get(name);
-  if (!key) cache.set(name, (key = compile(ids)));
+const cache = new Map<number, Key>();
+function keyForMask(mask: number): Key {
+  let key = cache.get(mask);
+  if (!key) cache.set(mask, (key = compile(mask)));
   return key;
+}
+
+function maskFor(preset: Preset): number {
+  if (typeof preset === "string") {
+    if (!Object.hasOwn(PRESET_MASKS, preset)) throw new RangeError(`unknown preset: ${String(preset)}`);
+    return PRESET_MASKS[preset];
+  }
+  let mask = 0;
+  for (const id of preset) {
+    const b = RULE_BIT.get(id);
+    if (b === undefined) throw new RangeError(`unknown rule: ${String(id)}`);
+    mask |= b;
+  }
+  return mask;
 }
 
 /**
@@ -90,12 +122,16 @@ function keyFor(preset: Preset): Key {
  * Lossy by design: never store or display it in place of the original.
  */
 export function matchKey(text: string, preset: Preset = "text", options: Options = {}): string {
-  if (options.guard !== false) {
+  const mask = maskFor(preset);
+  if (options.guard !== false && (mask & ~STRICT_MASK) !== 0 && MAYBE_EXACT.test(text)) {
     // Decide on the strict key, so invisible characters cannot change the verdict between passes.
-    const strict = keyFor("strict")(text);
-    if (looksExact(strict)) return strict;
+    const strict = keyForMask(STRICT_MASK)(text);
+    if (looksExact(strict)) {
+      const guardedMask = mask & STRICT_MASK;
+      return guardedMask === STRICT_MASK ? strict : keyForMask(guardedMask)(text);
+    }
   }
-  return keyFor(preset)(text);
+  return keyForMask(mask)(text);
 }
 
 export function equals(a: string, b: string, preset: Preset = "text", options?: Options): boolean {
