@@ -68,10 +68,17 @@ function compile(ruleIds: readonly RuleId[]): Key {
   };
 }
 
+const KNOWN_RULES: ReadonlySet<string> = new Set(RULES.map((rule) => rule.id));
+
 const cache = new Map<string, Key>();
 function keyFor(preset: Preset): Key {
   const ids = typeof preset === "string" ? PRESETS[preset] : preset;
   if (!ids) throw new RangeError(`unknown preset: ${String(preset)}`);
+  if (typeof preset !== "string") {
+    for (const id of ids) {
+      if (!KNOWN_RULES.has(id)) throw new RangeError(`unknown rule: ${String(id)}`);
+    }
+  }
   const name = typeof preset === "string" ? preset : [...ids].sort().join(",");
   let key = cache.get(name);
   if (!key) cache.set(name, (key = compile(ids)));

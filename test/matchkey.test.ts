@@ -47,6 +47,14 @@ describe("presets", () => {
     expect(() => matchKey("x", "nope")).toThrow(RangeError);
   });
 
+  test("unknown rule id in a custom rule list throws and names the id", () => {
+    // @ts-expect-error
+    expect(() => matchKey("أحمد", ["alef", "teh_marbuta"])).toThrow(new RangeError("unknown rule: teh_marbuta"));
+    // @ts-expect-error
+    expect(() => equals("a", "b", ["bogus"])).toThrow(RangeError);
+    expect(matchKey("أحمد", ["alef"])).toBe("احمد");
+  });
+
   test("keys of concrete strings", () => {
     expect(matchKey("  أَحْمَد  ٣٤ Hédi ـ فاطمة مؤمن سائل کریم ", "strict")).toBe("أَحْمَد 34 hédi ـ فاطمة مؤمن سائل کریم");
     expect(matchKey("  أَحْمَد  ٣٤ Hédi ـ فاطمة مؤمن سائل کریم ", "text")).toBe("احمد 34 hedi فاطمه مؤمن سائل كريم");
