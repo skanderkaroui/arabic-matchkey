@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { escapeLike, matchKey, prefixRange, startsWith } from "../src/index.ts";
 
 const NAMES = [
-  "أحمد بن علي", "احمد", "أحمدي", "فاطمة الزهراء", "فاطمه", "100% عصير", "a_b", "a\\b", "Hédi", "hedi", "𝒜hmed",
+  "أحمد بن علي", "احمد", "أحمدي", "فاطمة الزهراء", "فاطمه", "100% عصير", "100 عصير", "a_b", "axb", "a\\b", "Hédi", "hedi", "𝒜hmed",
   "مُحَمَّد", "محمد", "", "الأمين",
 ];
 
@@ -34,9 +34,26 @@ describe("prefixRange against SQLite", () => {
     }
   });
 
-  test("folds the typed prefix", () => {
-    const [lo, hi] = prefixRange("أحمد");
+  test("folds the typed prefix and returns a clean upper bound", () => {
+    const [lo, hi] = prefixRange("أحم");
+    expect([lo, hi]).toEqual(["احم", "احن"]);
     expect(names(q.all(lo, hi))).toEqual(["احمد", "أحمد بن علي", "أحمدي"].sort());
+    expect(prefixRange("")).toEqual(["", "\u{10FFFF}"]);
+  });
+
+  test("handles boundary scalar values including U+D7FF, U+FFFF, and U+10FFFF", () => {
+    const d2 = new Database(":memory:");
+    d2.run("CREATE TABLE t (k TEXT)");
+    const rows = ["a\ud7ff", "a\ud7ffx", "a\ue000", "a\uffff", "a\uffffx", "a\u{10000}", "a\u{10FFFF}", "a\u{10FFFF}x", "b"];
+    const ins = d2.prepare("INSERT INTO t (k) VALUES (?)");
+    for (const r of rows) ins.run(r);
+    const sel = d2.prepare("SELECT k FROM t WHERE k >= ? AND k < ?");
+    for (const prefix of ["a\ud7ff", "a\uffff", "a\u{10FFFF}"]) {
+      const [lo, hi] = prefixRange(prefix, []);
+      const got = (sel.all(lo, hi) as { k: string }[]).map((r) => r.k).sort();
+      const expected = rows.filter((r) => r.startsWith(prefix)).sort();
+      expect(got).toEqual(expected);
+    }
   });
 
   test("uses the index", () => {
@@ -57,9 +74,10 @@ describe("escapeLike against SQLite", () => {
   });
 
   test("unescaped, the same input is a wildcard (why the helper exists)", () => {
-    expect(names(like.all("%a_b%")).length).toBeGreaterThan(0);
-    expect(names(like.all("%1%%"))).toContain("100% عصير");
-    expect(names(like.all(`%${matchKey("a_b").replace("a", "z")}%`))).toEqual([]);
+    expect(names(like.all("%a_b%"))).toEqual(["a\\b", "a_b", "axb"].sort());
+    expect(names(like.all(`%${escapeLike(matchKey("a_b"))}%`))).toEqual(["a_b"]);
+    expect(names(like.all("%100%%"))).toEqual(["100 عصير", "100% عصير"].sort());
+    expect(names(like.all(`%${escapeLike(matchKey("100%"))}%`))).toEqual(["100% عصير"]);
   });
 
   test("contains on the stored key folds like the JS helper", () => {
