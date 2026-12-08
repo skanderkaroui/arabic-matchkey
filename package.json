@@ -4,16 +4,31 @@
   "description": "Tiny zero-dependency comparison keys for Arabic text: search, contains / starts-with / equals, and a stored SQL key column.",
   "keywords": [
     "arabic",
+    "normalize",
     "normalization",
     "search",
     "match",
+    "matching",
     "diacritics",
     "tashkeel",
     "hamza",
     "sqlite",
-    "d1"
+    "d1",
+    "arabizi"
   ],
   "license": "MIT",
+  "author": "Skander Karoui",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/skanderkaroui/arabic-matchkey.git"
+  },
+  "homepage": "https://github.com/skanderkaroui/arabic-matchkey#readme",
+  "bugs": {
+    "url": "https://github.com/skanderkaroui/arabic-matchkey/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",
@@ -38,7 +53,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "docs": "bun scripts/rules-table.ts --write"
+    "docs": "bun scripts/rules-table.ts --write",
+    "prepack": "npm run build"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
