@@ -17,8 +17,6 @@ import { matchKey, equals, contains, startsWith, prefixRange, escapeLike } from 
 
 matchKey("  أَحْمَد  ٣٤ Hédi ");            // "احمد 34 hedi"          (preset "text", the default)
 equals("فاطمة", "فاطمه");                   // true
-equals("مؤمن", "مومن");                     // false: Moamen with ؤ vs و; ؤ → و is only folded in "names"
-equals("مؤمن", "مومن", "names");           // true: both spellings of Moamen match
 contains("شارع الحبيب بورقيبة", "بورقيبه"); // true
 startsWith("أحمد بن علي", "احمد");          // true
 equals("Hédi@Example.com", "hedi@example.com"); // false: whole-value emails and URLs are not folded
