@@ -17,4 +17,5 @@ jobs:
       - run: bun test
       - run: bunx tsc --noEmit
       - run: npm run build
+      - run: node --input-type=module -e 'import { matchKey, prefixRange } from "./dist/index.js"; import { arabiziKey } from "./dist/arabizi.js"; if (matchKey("أَحْمَد") !== "احمد" || prefixRange("أحم")[1] !== "احن" || arabiziKey("Mo7amed") !== "mhmd") process.exit(1);'
       - run: npm pack --dry-run
